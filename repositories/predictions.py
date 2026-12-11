@@ -20,6 +20,9 @@ class PredictionRepository:
             item=item.model_copy(deep=True), has_violations=has_violations
         )
 
+    def discard(self, item_id: int) -> None:
+        self._predictions.pop(item_id, None)
+
     def get(self, item_id: int) -> Prediction | None:
         prediction = self._predictions.get(item_id)
         if prediction is None:

@@ -1,6 +1,7 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["integration: тесты с PostgreSQL или Redis"]
 
 [tool.ruff]
 target-version = "py312"

@@ -22,14 +22,15 @@ class ItemRepository:
             images_qty,
         )
 
-    async def for_prediction(self, item_id: int) -> PredictionRequest | None:
+    async def for_prediction(self, item_id: int, *, lock: bool = False) -> PredictionRequest | None:
         row = await self.connection.fetchrow(
             """
             SELECT i.id AS item_id, i.seller_id, u.is_verified AS is_verified_seller,
                    i.name, i.description, i.category, i.images_qty
             FROM items AS i JOIN users AS u ON u.id = i.seller_id
-            WHERE i.id = $1
-            """,
+            WHERE i.id = $1 AND NOT i.is_closed
+            """
+            + (" FOR SHARE OF i" if lock else ""),
             item_id,
         )
         return PredictionRequest(**row) if row is not None else None

@@ -4,8 +4,9 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, ConfigDict, Field
 
-from database import get_connection
+from database import get_connection, get_results
 from models import ServerErrorResponse, ValidationErrorResponse
+from repositories.results import ResultRepository
 from repositories.tasks import ModerationResult, TaskRepository
 
 router = APIRouter(
@@ -37,9 +38,9 @@ async def async_predict(
 @router.get("/moderation_result/{task_id}", summary="Получить результат модерации")
 async def moderation_result(
     task_id: Annotated[int, Path(gt=0, le=2**63 - 1)],
-    connection: Annotated[asyncpg.Connection, Depends(get_connection)],
+    results: Annotated[ResultRepository, Depends(get_results)],
 ) -> ModerationResult:
-    result = await TaskRepository(connection).get(task_id)
+    result = await results.get_task(task_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Задача не найдена")
     return result

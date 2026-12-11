@@ -41,6 +41,7 @@ async def job_tables(catalog):
     return catalog
 
 
+@pytest.mark.integration
 async def test_monitor_metrics(job_tables):
     conn = job_tables
     empty = await monitor.metrics(conn)
@@ -76,6 +77,7 @@ async def test_monitor_metrics(job_tables):
     assert (await monitor.metrics(conn))["alert"] is True
 
 
+@pytest.mark.integration
 async def test_cleanup_respects_retention(job_tables):
     conn = job_tables
     await conn.execute("""
@@ -98,6 +100,7 @@ async def test_cleanup_respects_retention(job_tables):
     )
 
 
+@pytest.mark.integration
 async def test_cleanup_yields_to_another_session(catalog):
     other = await asyncpg.connect(os.getenv("DATABASE_URL", DEFAULT_DSN))
     try:

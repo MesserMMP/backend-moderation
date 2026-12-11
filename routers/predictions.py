@@ -1,11 +1,11 @@
 from typing import Annotated
 
-import asyncpg
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
+from redis.exceptions import RedisError
 
-from database import get_connection
+from database import get_results
 from models import PredictionRequest, ServerErrorResponse, ValidationErrorResponse
-from repositories.items import ItemRepository
+from repositories.results import ResultRepository
 from services.audit import record_prediction
 from services.moderation import ModerationService
 
@@ -49,11 +49,35 @@ async def simple_predict(
     item_id: Annotated[int, Query(gt=0, le=2**63 - 1)],
     background_tasks: BackgroundTasks,
     service: Annotated[ModerationService, Depends(get_moderation_service)],
-    connection: Annotated[asyncpg.Connection, Depends(get_connection)],
+    results: Annotated[ResultRepository, Depends(get_results)],
 ) -> bool:
-    item = await ItemRepository(connection).for_prediction(item_id)
-    if item is None:
+    result = await results.predict(item_id, service)
+    if result is None:
         raise HTTPException(status_code=404, detail="Объявление не найдено")
-    result = service.predict(item)
     background_tasks.add_task(record_prediction, item_id, result, "/simple_predict")
     return result
+
+
+@router.post(
+    "/close",
+    status_code=204,
+    summary="Закрыть объявление и удалить результаты модерации",
+    responses={
+        400: {"model": ValidationErrorResponse},
+        404: {"model": ServerErrorResponse},
+        503: {"model": ServerErrorResponse},
+    },
+)
+async def close(
+    item_id: Annotated[int, Query(gt=0, le=2**63 - 1)],
+    results: Annotated[ResultRepository, Depends(get_results)],
+    service: Annotated[ModerationService, Depends(get_moderation_service)],
+) -> Response:
+    try:
+        found = await results.close(item_id)
+    except RedisError as exc:
+        raise HTTPException(status_code=503, detail="Не удалось очистить кеш модерации") from exc
+    if not found:
+        raise HTTPException(status_code=404, detail="Объявление не найдено")
+    service.repository.discard(item_id)
+    return Response(status_code=204)

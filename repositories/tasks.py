@@ -22,7 +22,7 @@ class TaskRepository:
             task = await self.connection.fetchrow(
                 """
                 INSERT INTO moderation_results (item_id)
-                SELECT id FROM items WHERE id = $1 FOR KEY SHARE
+                SELECT id FROM items WHERE id = $1 AND NOT is_closed FOR SHARE
                 RETURNING id, created_at
                 """,
                 item_id,
@@ -52,7 +52,7 @@ class TaskRepository:
         row = await self.connection.fetchrow(
             """
             SELECT id AS task_id, status, is_violation, error_message
-            FROM moderation_results WHERE id = $1
+            FROM moderation_results WHERE id = $1 FOR SHARE
             """,
             task_id,
         )

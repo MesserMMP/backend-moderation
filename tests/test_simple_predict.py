@@ -3,6 +3,7 @@ import pytest
 from repositories.items import ItemRepository
 
 
+@pytest.mark.integration
 @pytest.mark.anyio
 @pytest.mark.parametrize(
     ("verified", "images", "expected"),
@@ -20,6 +21,7 @@ async def test_predict_stored_item(api, item_id, verified, images, expected):
     assert response.json() is expected
 
 
+@pytest.mark.integration
 @pytest.mark.anyio
 async def test_deleted_item_returns_404(api, catalog, item_id):
     key = await item_id(False, 0)
@@ -27,6 +29,7 @@ async def test_deleted_item_returns_404(api, catalog, item_id):
     assert (await api.post("/simple_predict", params={"item_id": key})).status_code == 404
 
 
+@pytest.mark.integration
 @pytest.mark.anyio
 async def test_repository_round_trip(catalog, seller):
     user_id = await seller(True)

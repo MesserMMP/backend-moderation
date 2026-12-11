@@ -1,16 +1,25 @@
 import os
+from contextlib import nullcontext
+from unittest.mock import AsyncMock, Mock
 
 import asyncpg
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from database import DEFAULT_DSN, get_connection
+from database import DEFAULT_DSN, get_connection, get_results
 from main import create_app
 from models import PredictionRequest
+from repositories.cache import PredictionCache
 from repositories.items import ItemRepository
 from repositories.predictions import PredictionRepository
+from repositories.results import ResultRepository
 from repositories.users import UserRepository
+
+
+@pytest.fixture(autouse=True)
+def skip_model_delay(monkeypatch):
+    monkeypatch.setattr("services.moderation.sleep", lambda seconds: None)
 
 
 @pytest.fixture
@@ -90,6 +99,11 @@ async def api(app, catalog):
     async def test_connection():
         return catalog
 
+    pool = Mock(acquire=lambda timeout: nullcontext(catalog))
+    cache = AsyncMock(spec=PredictionCache)
+    cache.get_task.return_value = cache.get_item.return_value = None
+    results = ResultRepository(pool, cache)
+    app.dependency_overrides[get_results] = lambda: results
     app.dependency_overrides[get_connection] = test_connection
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"

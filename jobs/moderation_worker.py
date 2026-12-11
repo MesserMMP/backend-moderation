@@ -89,7 +89,7 @@ async def moderate(pool, request: ModerationRequest, service) -> None:
             item = await ItemRepository(connection).for_prediction(request.item_id)
             if item is None:
                 raise PermanentModerationError(f"Item {request.item_id} was deleted")
-            result = service.predict(item)
+            result = await asyncio.to_thread(service.predict, item)
             await connection.execute(
                 """UPDATE moderation_results
                    SET status = 'completed', is_violation = $2, processed_at = now()

@@ -28,6 +28,7 @@ def test_audit_error_does_not_change_prediction(client, payload, tmp_path, monke
     assert "Could not write prediction audit" in caplog.text
 
 
+@pytest.mark.integration
 @pytest.mark.anyio
 async def test_simple_predict_audit(api, item_id, tmp_path, monkeypatch):
     path = tmp_path / "predictions.jsonl"

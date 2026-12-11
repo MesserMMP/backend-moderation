@@ -46,6 +46,7 @@ async def task_state(connection, task_id):
     )
 
 
+@pytest.mark.integration
 async def test_repeated_delivery_predicts_once(catalog, pool, event):
     body, record = event
     service = Mock(wraps=ModerationService(PredictionRepository()))
@@ -60,10 +61,11 @@ async def test_repeated_delivery_predicts_once(catalog, pool, event):
     producer.send_and_wait.assert_not_awaited()
 
 
+@pytest.mark.integration
 async def test_transient_error_recovers(catalog, pool, event, monkeypatch):
     body, record = event
     sleep = AsyncMock()
-    monkeypatch.setattr(worker, "asyncio", SimpleNamespace(sleep=sleep))
+    monkeypatch.setattr(worker.asyncio, "sleep", sleep)
     monkeypatch.setattr(worker.random, "uniform", lambda low, high: 0)
     service, producer = Mock(), AsyncMock()
     service.predict.side_effect = [
@@ -79,6 +81,7 @@ async def test_transient_error_recovers(catalog, pool, event, monkeypatch):
     producer.send_and_wait.assert_not_awaited()
 
 
+@pytest.mark.integration
 async def test_exhausted_error_goes_to_dlq_once(catalog, pool, event, monkeypatch):
     body, record = event
     backoff = Mock(return_value=0)
@@ -102,6 +105,7 @@ async def test_exhausted_error_goes_to_dlq_once(catalog, pool, event, monkeypatc
     assert (error["topic"], error["partition"], error["offset"]) == (worker.TOPIC, 1, 123)
 
 
+@pytest.mark.integration
 async def test_permanent_error_skips_retries(catalog, pool, event):
     body, record = event
     await catalog.execute("DELETE FROM items WHERE id = $1", body["item_id"])
@@ -113,6 +117,7 @@ async def test_permanent_error_skips_retries(catalog, pool, event):
     service.predict.assert_not_called()
 
 
+@pytest.mark.integration
 async def test_failed_dlq_publish_leaves_message_retryable(catalog, pool, event):
     body, record = event
     service, producer = Mock(), AsyncMock()
@@ -126,6 +131,7 @@ async def test_failed_dlq_publish_leaves_message_retryable(catalog, pool, event)
     )
 
 
+@pytest.mark.integration
 async def test_relay_marks_published_after_ack(catalog):
     # Изолируем очередь, чтобы тест не захватил событие работающего сервиса.
     await catalog.execute(
@@ -151,6 +157,7 @@ async def test_relay_marks_published_after_ack(catalog):
     assert call.kwargs["key"] == b"42" and json.loads(call.kwargs["value"]) == {"item_id": 42}
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize("cause", [TimeoutError(), asyncpg.PostgresConnectionError("offline")])
 async def test_storage_errors_are_retried(catalog, pool, event, monkeypatch, cause):
     body, record = event
@@ -171,6 +178,7 @@ def test_backoff_is_capped_with_additive_jitter(monkeypatch, attempt, expected):
     jitter.assert_called_once_with(0, 0.1)
 
 
+@pytest.mark.integration
 async def test_invalid_payload_is_permanent(event):
     _, record = event
     record.value = b"bad json"
@@ -181,6 +189,7 @@ async def test_invalid_payload_is_permanent(event):
     assert details["attempts"] == 1
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize("deleted", [False, True])
 async def test_mismatched_item_does_not_change_task(catalog, pool, event, item_id, deleted):
     body, record = event

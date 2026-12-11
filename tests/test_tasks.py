@@ -6,7 +6,7 @@ import pytest
 
 from repositories.tasks import TaskRepository
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.integration]
 
 
 async def test_enqueue_creates_pending_task_and_event(api, item_id, catalog):
