@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from database import lifespan
 from repositories.predictions import PredictionRepository
 from routers.predictions import router
+from routers.tasks import router as tasks_router
 from services.moderation import ModerationService
 
 logger = logging.getLogger(__name__)
@@ -18,6 +19,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Модерация объявлений", version="1.1.0", lifespan=lifespan)
     app.state.moderation_service = ModerationService(PredictionRepository())
     app.include_router(router)
+    app.include_router(tasks_router)
 
     @app.get("/")
     def root() -> dict[str, str]:
@@ -41,8 +43,10 @@ def create_app() -> FastAPI:
         if app.openapi_schema is None:
             schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
             # Ошибки входных данных возвращаются как 400, а не стандартный 422.
-            for path in ("/predict", "/simple_predict"):
-                schema["paths"][path]["post"]["responses"].pop("422", None)
+            for methods in schema["paths"].values():
+                for operation in methods.values():
+                    if "400" in operation["responses"]:
+                        operation["responses"].pop("422", None)
             app.openapi_schema = schema
         return app.openapi_schema
 

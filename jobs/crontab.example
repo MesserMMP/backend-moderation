@@ -1,0 +1,3 @@
+# Замените /opt/backend-moderation на абсолютный путь к проекту со средой .venv.
+*/5 * * * * cd /opt/backend-moderation && mkdir -p logs && /opt/backend-moderation/.venv/bin/python -m jobs.moderation_monitor >> /opt/backend-moderation/logs/cron.log 2>&1
+17 3 * * * cd /opt/backend-moderation && mkdir -p logs && /opt/backend-moderation/.venv/bin/python -m jobs.outbox_cleanup >> /opt/backend-moderation/logs/cron.log 2>&1
